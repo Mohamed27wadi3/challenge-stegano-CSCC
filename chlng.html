@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CTF Challenge - Stéganographie</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 50%, #0d1b0d 100%);
+            color: #00ff00;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Animation de scan */
+        @keyframes scan {
+            0%, 100% { transform: translateY(-100%); }
+            50% { transform: translateY(100vh); }
+        }
+
+        .scan-line {
+            /* Désactivée pour supprimer la barre de scan verte */
+            display: none;
+            /* Si vous voulez réactiver plus tard, remettez en commentaire la ligne display:none et décommentez le bloc suivant :
+            position: fixed;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #00ff00, transparent);
+            animation: scan 4s linear infinite;
+            pointer-events: none;
+            z-index: 1000;
+            box-shadow: 0 0 20px #00ff00;
+            */
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            padding: 40px 20px;
+            border-bottom: 2px solid #00ff00;
+            margin-bottom: 40px;
+            position: relative;
+        }
+
+        .header::before {
+            content: '< ';
+            position: absolute;
+            left: 20px;
+            font-size: 2em;
+            color: #00ff00;
+            animation: blink 1s infinite;
+        }
+
+        .header::after {
+            content: ' />';
+            position: absolute;
+            right: 20px;
+            font-size: 2em;
+            color: #00ff00;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50%, 100% { opacity: 1; }
+            25%, 75% { opacity: 0.3; }
+        }
+
+        .logo {
+            font-size: 3em;
+            font-weight: bold;
+            color: #00ff00;
+            text-shadow: 0 0 20px #00ff00, 0 0 40px #00ff00;
+            margin-bottom: 10px;
+            animation: glow 2s ease-in-out infinite;
+        }
+
+        @keyframes glow {
+            0%, 100% { text-shadow: 0 0 20px #00ff00, 0 0 40px #00ff00; }
+            50% { text-shadow: 0 0 30px #00ff00, 0 0 60px #00ff00, 0 0 80px #00ff00; }
+        }
+
+        .subtitle {
+            color: #00cc00;
+            font-size: 1.2em;
+            letter-spacing: 2px;
+        }
+
+        /* Card principale */
+        .card {
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #00ff00;
+            border-radius: 10px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 0, 0.1), transparent);
+            animation: slide 3s infinite;
+        }
+
+        @keyframes slide {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: rgba(0, 255, 0, 0.1);
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border-left: 4px solid #00ff00;
+        }
+
+        .card-title {
+            font-size: 1.8em;
+            color: #00ff00;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .badge {
+            background: #00ff00;
+            color: #000;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .level {
+            display: inline-block;
+            padding: 5px 15px;
+            background: rgba(255, 165, 0, 0.2);
+            border: 1px solid #ffa500;
+            color: #ffa500;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        .section {
+            margin: 30px 0;
+        }
+
+        .section-title {
+            font-size: 1.4em;
+            color: #00ff00;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-title::before {
+            content: '>';
+            color: #00ff00;
+            font-weight: bold;
+        }
+
+        .description {
+            color: #00cc00;
+            line-height: 1.8;
+            font-size: 1.1em;
+            padding-left: 20px;
+            border-left: 2px solid #00ff00;
+        }
+
+        .hints {
+            list-style: none;
+            padding-left: 20px;
+        }
+
+        .hints li {
+            color: #00cc00;
+            margin: 10px 0;
+            padding-left: 30px;
+            position: relative;
+        }
+
+        .hints li::before {
+            content: '▸';
+            position: absolute;
+            left: 0;
+            color: #00ff00;
+            font-size: 1.2em;
+        }
+
+        /* Bouton */
+        .btn {
+            display: inline-block;
+            padding: 15px 40px;
+            background: transparent;
+            color: #00ff00;
+            border: 2px solid #00ff00;
+            border-radius: 5px;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+            width: 100%;
+            text-align: center;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: #00ff00;
+            transition: left 0.3s;
+            z-index: -1;
+        }
+
+        .btn:hover {
+            color: #000;
+            box-shadow: 0 0 20px #00ff00;
+        }
+
+        .btn:hover::before {
+            left: 0;
+        }
+
+        /* Page Challenge */
+        .challenge-image {
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px dashed #00ff00;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            min-height: 400px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin: 20px 0;
+        }
+
+        .challenge-image img {
+            max-width: 100%;
+            max-height: 80vh;
+            border-radius: 5px;
+            border: 1px solid #00ff00;
+        }
+
+        .download-btn {
+            margin-top: 20px;
+            display: inline-block;
+            padding: 10px 20px;
+            background: transparent;
+            color: #00ff00;
+            border: 2px solid #00ff00;
+            border-radius: 5px;
+            text-decoration: none;
+            font-size: 1.1em;
+            transition: all 0.3s;
+        }
+
+        .download-btn:hover {
+            background: #00ff00;
+            color: #000;
+        }
+
+        .note {
+            background: rgba(0, 255, 0, 0.1);
+            border: 1px solid #00ff00;
+            border-radius: 5px;
+            padding: 20px;
+            text-align: center;
+            color: #00ff00;
+            margin: 20px 0;
+        }
+
+        /* Page Vérification */
+        .verify-container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .input-group {
+            margin: 30px 0;
+        }
+
+        .input-group label {
+            display: block;
+            color: #00ff00;
+            font-size: 1.2em;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #00ff00;
+            border-radius: 5px;
+            color: #00ff00;
+            font-size: 1.1em;
+            font-family: 'Courier New', monospace;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.5);
+        }
+
+        .result {
+            padding: 20px;
+            border-radius: 5px;
+            text-align: center;
+            font-size: 1.2em;
+            margin: 20px 0;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result.success {
+            background: rgba(0, 255, 0, 0.2);
+            border: 2px solid #00ff00;
+            color: #00ff00;
+        }
+
+        .result.error {
+            background: rgba(255, 0, 0, 0.2);
+            border: 2px solid #ff0000;
+            color: #ff0000;
+        }
+
+        .format-hint {
+            text-align: center;
+            color: #00cc00;
+            margin-top: 20px;
+            font-size: 0.9em;
+        }
+
+        .format-hint code {
+            background: rgba(0, 255, 0, 0.1);
+            padding: 5px 10px;
+            border-radius: 3px;
+            color: #00ff00;
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #00cc00;
+            border-top: 1px solid #00ff00;
+            margin-top: 40px;
+        }
+
+        .back-btn {
+            display: inline-block;
+            color: #00ff00;
+            text-decoration: none;
+            margin-bottom: 20px;
+            padding: 10px 20px;
+            border: 1px solid #00ff00;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+
+        .back-btn:hover {
+            background: #00ff00;
+            color: #000;
+        }
+
+        /* Pages cachées */
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        /* Grid pour les boutons */
+        .btn-grid {
+            display: grid;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        @media (min-width: 768px) {
+            .btn-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        /* === Override: supprimer l'effet de shadow vert sur la page de challenge (#challengePage) === */
+        /* Ceci n'affecte que les éléments contenus dans #challengePage pour garder le style ailleurs. */
+        #challengePage .card,
+        #challengePage .card * {
+            box-shadow: none !important;
+            text-shadow: none !important;
+        }
+
+        /* Masquer la pseudo-ombre/effet animé défini par .card::before uniquement sur la page de challenge */
+        #challengePage .card::before {
+            display: none !important;
+        }
+
+        /* Désactiver l'effet de shadow au survol des boutons sur la page de challenge */
+        #challengePage .btn:hover {
+            box-shadow: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="scan-line"></div>
+
+    <!-- Page d'accueil -->
+    <div id="homePage" class="page active">
+        <div class="container">
+            <div class="header">
+                <div class="logo">⚡ CTF CHALLENGE CSCC ⚡</div>
+                <div class="subtitle">TESTEZ VOS COMPÉTENCES EN CYBERSÉCURITÉ</div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">
+                        👁️ Challenge Stéganographie "exiftool"
+                    </div>
+                    <div class="badge">100 POINTS</div>
+                </div>
+
+                <div class="level">🔥 NIVEAU : Easy </div>
+
+                <div class="section">
+                    <div class="section-title">Description du challenge</div>
+                    <p class="description">
+                        Toutes les images ne se regardent pas…
+                        Certaines cachent un souvenir laissé en mai. <br>
+<br>                        ليست كل الزوايا صامتة …
+بعضها يهمس بماضٍ تركتُه في ماي            
+                    </p>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">Indices</div>
+                    <ul class="hints">
+                        <li>Ne t’arrête pas à ce que tu vois.
+Suis la trace… jusqu’au  mai.</li>
+                        <li>الطريق لا ينتهي عند الصورة.
+اتبع الأثر… وعد إلى  مايو.</li>
+                        
+                    </ul>
+                </div>
+
+                <button class="btn" onclick="goToPage('challengePage')">
+                    ► COMMENCER LE CHALLENGE
+                </button>
+            </div>
+
+            <div class="footer">Edit by FELOUJA</div>
+        </div>
+    </div>
+
+    <!-- Page Challenge -->
+    <div id="challengePage" class="page">
+        <div class="container">
+            <a href="#" class="back-btn" onclick="goToPage('homePage'); return false;">← Retour à l'accueil</a>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">🎯 Contenu du challenge</div>
+                </div>
+
+                <div class="section">
+                    <div class="section-title"></div>
+                    <div class="challenge-image">
+                        <!-- Affiche l'image cachée située dans le même dossier que ce fichier HTML. -->
+                        <img src="challenge%20stegano.png" alt="Image cachée" loading="lazy" />
+                        <a href="challenge%20stegano.png" download class="download-btn">📥 Télécharger l'image</a>
+                    </div>
+                </div>
+
+                <div class="note">
+                    <strong>⚠️ NOTE :</strong> Utilisez des outils de stéganographie pour extraire les informations cachées
+                </div>
+
+                <button class="btn" onclick="goToPage('verifyPage')">
+                    ► ALLER À LA VÉRIFICATION
+                </button>
+            </div>
+
+            <div class="footer">Edit by FELOUJA</div>
+        </div>
+    </div>
+
+    <!-- Page Vérification -->
+    <div id="verifyPage" class="page">
+        <div class="container">
+            <div class="verify-container">
+                <a href="#" class="back-btn" onclick="goToPage('challengePage'); return false;">← Retour au challenge</a>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">🚩 Vérifier le Flag</div>
+                    </div>
+
+                    <p class="description" style="text-align: center; border: none; padding: 0;">
+                        Entrez le Flag que vous avez trouvé
+                    </p>
+
+                    <div class="input-group">
+                        <label>FLAG</label>
+                        <input type="text" id="flagInput" placeholder="CSCC{...}" />
+                    </div>
+
+                    <div id="result"></div>
+
+                    <div class="btn-grid">
+                        <button class="btn" onclick="verifyFlag()">
+                            ✓ VÉRIFIER
+                        </button>
+                        <button class="btn" id="resetBtn" style="display: none;" onclick="resetChallenge()">
+                            🔄 NOUVEAU CHALLENGE
+                        </button>
+                    </div>
+
+                    <div class="format-hint">
+                        Format attendu : <code>CSCC{...}</code>
+                    </div>
+                </div>
+
+                <div class="footer">Edit by FELOUJA</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration - Modifiez le Flag ici
+        const CORRECT_FLAG = 'CSCC{CTF-eldjazair-khar9ana}';
+
+        // Navigation entre les pages
+        function goToPage(pageId) {
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.remove('active');
+            });
+            document.getElementById(pageId).classList.add('active');
+            window.scrollTo(0, 0);
+        }
+
+        // Vérification du Flag
+        function verifyFlag() {
+            const input = document.getElementById('flagInput');
+            const resultDiv = document.getElementById('result');
+            const resetBtn = document.getElementById('resetBtn');
+            const userFlag = input.value.trim();
+
+            if (!userFlag) {
+                resultDiv.innerHTML = '<div class="result error">⚠️ Veuillez entrer un Flag</div>';
+                return;
+            }
+
+            if (userFlag === CORRECT_FLAG) {
+                resultDiv.innerHTML = `
+                    <div class="result success">
+                        <div style="font-size: 2em; margin-bottom: 10px;">🎉</div>
+                        <div><strong>EXCELLENT ! Le Flag est correct</strong></div>
+                        <div style="margin-top: 10px;">Vous avez terminé le challenge avec succès !</div>
+                    </div>
+                `;
+                resetBtn.style.display = 'block';
+            } else {
+                resultDiv.innerHTML = `
+                    <div class="result error">
+                        <div style="font-size: 2em; margin-bottom: 10px;">❌</div>
+                        <div><strong>Le Flag est incorrect</strong></div>
+                        <div style="margin-top: 10px;">Réessayez</div>
+                    </div>
+                `;
+            }
+        }
+
+        // Reset du challenge
+        function resetChallenge() {
+            document.getElementById('flagInput').value = '';
+            document.getElementById('result').innerHTML = '';
+            document.getElementById('resetBtn').style.display = 'none';
+            goToPage('homePage');
+        }
+
+        // Permettre la validation avec Enter
+        document.addEventListener('DOMContentLoaded', function() {
+            const input = document.getElementById('flagInput');
+            if (input) {
+                input.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        verifyFlag();
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
